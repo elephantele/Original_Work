@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCF Risk Intelligence Dashboard</title>
+<style>
+/* ===== COLORS: change here, changes everywhere ===== */
+:root{
+  --navy:#14283f; --blue:#4263eb; --green:#16a085;
+  --yellow:#e8a317; --red:#dc4761;
+  --background:#f3f6fb; --border:#e1e7ef;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:var(--background);color:#243449}
+
+/* ===== LAYOUT: sidebar left, main right ===== */
+.dashboard{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+.sidebar{background:var(--navy);color:white;padding:25px}
+.main{padding:30px}
+
+/* ===== SIDEBAR ===== */
+.logo{font-size:23px;font-weight:bold;margin-bottom:35px}
+.sidebar h3{font-size:13px;color:#aabdd2;letter-spacing:1px}
+.sidebar label{display:block;margin-top:22px;font-size:13px}
+.sidebar .value{float:right;color:#46dfc3;font-weight:bold}
+.sidebar input[type=text]{width:100%;padding:10px;margin-top:8px;border-radius:7px;
+  border:1px solid #60748b;background:#203b58;color:white}
+.sidebar input[type=range]{width:100%;margin-top:12px;accent-color:#42d6bb}
+
+/* ===== HEADER ===== */
+.eyebrow{color:var(--blue);font-size:12px;font-weight:bold;letter-spacing:2px}
+h1{font-size:36px;margin:8px 0}
+.subtitle{color:#708095;font-size:14px;margin-bottom:22px}
+.status{background:#e9f0ff;color:#3154a0;padding:13px 16px;border-radius:10px;font-size:13px;margin-bottom:20px}
+
+/* ===== METRIC CARDS: the 4 boxes on top ===== */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.metric{background:white;border:1px solid var(--border);border-radius:16px;padding:22px}
+.metric-title{color:#6e7f93;font-size:12px;letter-spacing:1px}
+.metric-number{font-size:36px;font-weight:bold;margin:10px 0 6px 0}
+.metric-note{color:#8795a6;font-size:12px}
+.red-number{color:var(--red)}
+
+/* ===== TWO COLUMNS: table left, detail right ===== */
+.grid{display:grid;grid-template-columns:1.7fr 1fr;gap:18px;margin-bottom:20px}
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#f3f7ff}
+tr.selected{background:#eaf1ff}
+.detail-head{display:flex;justify-content:space-between;align-items:center}
+@media(max-width:1100px){.grid,.lower{grid-template-columns:1fr}}
+.card{background:white;border:1px solid var(--border);border-radius:16px;padding:22px}
+.card h3{margin:0 0 6px 0;font-size:18px}
+.big{font-size:44px;font-weight:bold;line-height:1}
+.small{color:#8795a6;font-size:12px;margin-bottom:14px}
+
+/* Flags: soft colored pills */
+.flag{display:inline-block;padding:6px 11px;border-radius:6px;font-size:11px;font-weight:bold}
+.GREEN{background:#dcf7ec;color:#087b56}
+.YELLOW{background:#fff2d3;color:#936300}
+.RED{background:#ffe1e7;color:#b52642}
+.missed{background:#14283f;color:white;padding:6px 11px;border-radius:6px;font-size:11px;font-weight:bold}
+
+/* Bars: light track behind, colored fill on top. Width = score. */
+.bar-label{display:flex;justify-content:space-between;font-size:13px;margin-top:14px}
+.bar-track{background:#edf1f6;height:13px;border-radius:10px;margin-top:6px}
+.bar-fill{height:13px;border-radius:10px}
+.cash-bar{background:#4263eb}.dependence-bar{background:#8967c5}
+.delivery-bar{background:#16a085}.stability-bar{background:#dfa32b}
+
+/* Edit boxes inside each card */
+.edit{margin-top:18px;border-top:1px solid #edf0f5;padding-top:14px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:4px 0}
+.row label{font-size:12px;color:#718096}
+.row input{width:72px;padding:6px;border:1px solid #dce3ed;border-radius:7px;text-align:right}
+
+/* ===== TABLE + ALERTS ===== */
+.panel{background:white;border:1px solid var(--border);border-radius:16px;padding:23px;margin-bottom:20px}
+.panel h2{margin:0 0 14px 0;font-size:18px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;background:#f7f9fc;color:#78889a;font-size:11px;letter-spacing:1px;padding:13px}
+td{padding:14px 13px;border-bottom:1px solid #edf0f5;font-size:14px}
+.decline{color:var(--red);font-weight:bold}
+.improve{color:var(--green);font-weight:bold}
+.alert{background:#fff1f3;border-left:4px solid var(--red);padding:14px;border-radius:7px;margin-bottom:12px;font-size:13px}
+.alert.safe{background:#e5f8ef;border-color:var(--green)}
+
+/* ===== SMALL SCREENS ===== */
+@media(max-width:1100px){.metrics{grid-template-columns:repeat(2,1fr)}.suppliers{grid-template-columns:1fr}}
+@media(max-width:750px){.dashboard{grid-template-columns:1fr}.main{padding:16px}}
+</style></head><body>
+
+<div class="dashboard">
+
+  <!-- SIDEBAR: buyer + 3 sliders. oninput = redraw when moved. -->
+  <aside class="sidebar">
+    <div class="logo">&#9672; SCF SIGNAL</div>
+    <h3>BUYER INFORMATION</h3>
+    <label>Buyer Name</label>
+    <input type="text" id="buyerName" value="Northstar Retail" oninput="update()">
+    <label>Buyer Payment Reliability <span class="value" id="buyerValue">80</span></label>
+    <input type="range" id="buyerReliability" min="0" max="100" value="80" oninput="update()">
+    <h3 style="margin-top:34px">PROGRAM LEVELS</h3>
+    <label>Funder Share % <span class="value" id="funderValue">40</span></label>
+    <input type="range" id="funderShare" min="0" max="100" value="40" oninput="update()">
+    <label>Payment-Term Stress days <span class="value" id="stressValue">0</span></label>
+    <input type="range" id="stressDays" min="0" max="30" value="0" oninput="update()">
+    <p style="color:#aabdd2;font-size:12px;line-height:1.7;margin-top:30px">
+      Weights: Cash 30%, Dependence 20%, Delivery 30%, Stability 20%<br>
+      GREEN 70+, YELLOW 50-69, RED under 50</p>
+  </aside>
+
+  <!-- MAIN: empty boxes that JavaScript fills in -->
+  <main class="main">
+    <div class="eyebrow">OVERVIEW / SUPPLY CHAIN FINANCE</div>
+    <h1>Risk intelligence dashboard</h1>
+    <div class="subtitle">Monitor distressed suppliers beyond cash flow, across changing buyer and funding conditions.</div>
+    <div class="status">Adjust any level or slider. Scores, flags and alerts update live. Nothing is precoded.</div>
+
+    <div class="metrics" id="metrics"></div>
+
+    <!-- ROW 1: table left, selected supplier right -->
+    <div class="grid">
+      <div class="panel" style="margin:0">
+        <h2>Supplier risk overview</h2>
+        <p class="small">Buyer: <b id="buyerInTable"></b> &middot; Select a row to inspect and edit</p>
+        <div id="table"></div>
+      </div>
+      <div class="panel" style="margin:0" id="detail"></div>
+    </div>
+
+    <!-- ROW 2: edit levels left, alerts right -->
+    <div class="lower">
+      <div class="panel" style="margin:0">
+        <h2>Edit selected supplier levels</h2>
+        <p class="small">Change a level and the whole dashboard adjusts.</p>
+        <div id="editForm"></div>
+      </div>
+      <div class="panel" style="margin:0">
+        <h2>Alerts</h2>
+        <div id="alerts"></div>
+        <h2 style="margin-top:22px">Compare all suppliers</h2>
+        <div id="compare"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="dashboard.js"></script>
+</body></html>
